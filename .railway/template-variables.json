@@ -18,7 +18,7 @@
   "OLLAMA_API_KEY": {"description": "Optional API key for a protected Ollama endpoint. Do not embed it in OLLAMA_BASE_URL.", "isOptional": true},
   "SPEECH_PROVIDER": {"description": "For OpenRouter/Ollama only: openai or openrouter. Empty defaults to OpenRouter speech for OpenRouter, OpenAI speech for Ollama.", "isOptional": true},
   "OPENAI_STT_MODEL": {"defaultValue": "gpt-4o-mini-transcribe", "description": "Speech recognition model when using OpenAI speech.", "isOptional": true},
-  "OPENAI_TTS_MODEL": {"defaultValue": "gpt-4o-mini-tts", "description": "Speech synthesis model when using OpenAI speech.", "isOptional": true},
+  "OPENAI_TTS_MODEL": {"defaultValue": "gpt-realtime-2.1-mini", "description": "OpenAI Realtime model that reads replies aloud when using OpenAI speech.", "isOptional": true},
   "OPENROUTER_STT_MODEL": {"defaultValue": "openai/whisper-large-v3-turbo", "description": "OpenRouter transcription model; must support its audio/transcriptions endpoint.", "isOptional": true},
   "OPENROUTER_TTS_MODEL": {"defaultValue": "hexgrad/kokoro-82m", "description": "OpenRouter synthesis model that supports mono signed 16-bit PCM output.", "isOptional": true},
   "OPENROUTER_TTS_VOICE": {"defaultValue": "af_heart", "description": "Voice supported by the selected OpenRouter TTS model.", "isOptional": true},

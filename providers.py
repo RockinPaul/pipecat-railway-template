@@ -17,6 +17,8 @@ PROVIDER_KEYS = {
     "openrouter": "OPENROUTER_API_KEY",
 }
 TEXT_PROVIDERS = {"openrouter", "ollama"}
+OPENAI_TTS_MODEL = "gpt-realtime-2.1-mini"
+OPENAI_TTS_VOICE = "alloy"
 
 
 def setting(name: str, default: str = "") -> str:
@@ -45,6 +47,22 @@ def speech_provider(provider: str) -> str | None:
     if speech not in {"openai", "openrouter"}:
         raise RuntimeError("SPEECH_PROVIDER must be openai or openrouter")
     return speech
+
+
+def openai_tts_model() -> str:
+    """OpenAI speech model, replacing names that only work on OpenAI's Speech API.
+
+    OpenAI shuts that API's models down on 2027-01-06. Deployments made before then still carry
+    the old template default in OPENAI_TTS_MODEL, so the variable alone cannot be trusted.
+    """
+    model = setting("OPENAI_TTS_MODEL", OPENAI_TTS_MODEL)
+    return OPENAI_TTS_MODEL if model.startswith(("gpt-4o-mini-tts", "tts-1")) else model
+
+
+def openai_tts_voice() -> str:
+    """Voice for OpenAI speech; fable, nova and onyx exist only on the Speech API."""
+    voice = setting("BOT_VOICE", OPENAI_TTS_VOICE)
+    return OPENAI_TTS_VOICE if voice in {"fable", "nova", "onyx"} else voice
 
 
 def ollama_base_url() -> str:

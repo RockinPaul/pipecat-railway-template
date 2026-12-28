@@ -18,7 +18,10 @@ from pipecat.processors.aggregators.llm_response_universal import LLMContextAggr
 from pipecat.transports.daily.transport import DailyParams, DailyTransport
 from pipecat.workers.runner import WorkerRunner
 
-from providers import TEXT_PROVIDERS, ollama_base_url, setting, speech_provider, validate_provider_environment
+from providers import (
+    TEXT_PROVIDERS, ollama_base_url, openai_tts_model, openai_tts_voice, setting, speech_provider,
+    validate_provider_environment,
+)
 
 
 def bot_prompt() -> str:
@@ -117,19 +120,16 @@ def create_speech_services(provider: str):
             ),
         )
     if provider == "openai":
-        from pipecat.services.openai.tts import OpenAITTSService
+        from pipecat.services.openai.tts import OpenAIRealtimeTTSService
 
         return (
             OpenAISTTService(
                 api_key=os.environ["OPENAI_API_KEY"],
                 settings=OpenAISTTService.Settings(model=setting("OPENAI_STT_MODEL", "gpt-4o-mini-transcribe")),
             ),
-            OpenAITTSService(
+            OpenAIRealtimeTTSService(
                 api_key=os.environ["OPENAI_API_KEY"],
-                settings=OpenAITTSService.Settings(
-                    model=setting("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
-                    voice=setting("BOT_VOICE", "alloy"),
-                ),
+                settings=OpenAIRealtimeTTSService.Settings(model=openai_tts_model(), voice=openai_tts_voice()),
             ),
         )
     raise ValueError("Unsupported speech provider")
@@ -200,7 +200,7 @@ if __name__ == "__main__":
         from pipecat.services.openai.llm import OpenAILLMService
         from pipecat.services.openai.realtime.llm import OpenAIRealtimeLLMService
         from pipecat.services.openai.stt import OpenAISTTService
-        from pipecat.services.openai.tts import OpenAITTSService
+        from pipecat.services.openai.tts import OpenAIRealtimeTTSService
         from speech import OpenRouterTTSService
 
         print("All five AI provider adapters and both speech providers import OK")
