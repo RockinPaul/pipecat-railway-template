@@ -53,7 +53,7 @@ For marketplace maintainers, `.railway/template-variables.json` contains the exa
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | For Ollama | Reachable HTTP(S) endpoint and an installed model name. A root URL is normalized to `/v1`. |
 | `OLLAMA_API_KEY` | No | Optional authentication for a protected Ollama endpoint. |
 | `SPEECH_PROVIDER` | No | Empty = OpenRouter speech for OpenRouter; OpenAI speech for Ollama. |
-| `OPENAI_STT_MODEL`, `OPENAI_TTS_MODEL` | No | `gpt-4o-mini-transcribe`, `gpt-4o-mini-tts`. |
+| `OPENAI_STT_MODEL`, `OPENAI_TTS_MODEL` | No | `gpt-4o-mini-transcribe`, `gpt-realtime-2.1-mini`. The second must be an OpenAI Realtime model; see "OpenAI speech" below. |
 | `OPENROUTER_STT_MODEL` | No | `openai/whisper-large-v3-turbo`. |
 | `OPENROUTER_TTS_MODEL`, `OPENROUTER_TTS_VOICE` | No | `hexgrad/kokoro-82m`, `af_heart`. |
 | `OPENROUTER_TTS_SAMPLE_RATE` | No | `24000`; must match the selected TTS model's returned mono, signed 16-bit little-endian PCM. Change it when using a model with a different native rate. |
@@ -70,6 +70,12 @@ The template service should use Dockerfile auto-detection, `/health` with a 120-
 The checked-in `.railway/railway.ts` declares these settings using Railway's current Infrastructure as Code SDK. After `npm ci` and linking your project, run `railway config plan` to inspect the changes and `railway config apply` to apply them. It declares this GitHub repository as the source and preserves the listed application variables. If you fork/eject the template, change its `github()` source to your own repository before applying. Add any extra variables to its `env` block with `preserve()` before applying: omitted variables can otherwise be deleted. IaC is evaluated by the CLI; a GitHub push alone does not apply it. Do not introduce the deprecated `railway.toml`/`railway.json` format.
 
 In the template service's build settings, set watch paths to `/server.py`, `/bot.py`, `/providers.py`, `/speech.py`, `/client.js`, `/static/**`, `/pyproject.toml`, `/uv.lock`, `/package*.json`, and `/Dockerfile` so documentation-only changes do not rebuild the app.
+
+## OpenAI speech
+
+OpenAI [shuts down its Speech API models](https://developers.openai.com/api/docs/deprecations) (`gpt-4o-mini-tts`, `tts-1`, `tts-1-hd`) on January 6, 2027. OpenAI speech, the default for Ollama and an option for OpenRouter, now reads replies aloud through the Realtime API instead. Copies deployed before this change still have `OPENAI_TTS_MODEL=gpt-4o-mini-tts`; the bot treats those three retired names as `gpt-realtime-2.1-mini`, and the voices `fable`, `nova` and `onyx`, which the Realtime API lacks, as `alloy`. Updating the code is enough. Realtime audio is billed at Realtime rates.
+
+A deployment that has not been updated stops speaking on that date if it uses OpenAI speech. The other routes, including the default `AI_PROVIDER=openai`, are not affected.
 
 ## Run locally
 
@@ -99,7 +105,7 @@ Deployments/restarts can interrupt an active conversation. This starter does not
 
 Run `npm ci` and `npm run build` first (the server tests serve the built `static/app.js`), then `uv run python -m unittest discover -s tests -v`, `npm test`, `npm run check`, and `uv run python bot.py --check`. The automated tests use fake provider responses, bot processes, and browser SDK behavior; they never spend API credit and do not establish live audio.
 
-All five native adapters are constructed in offline tests. OpenRouter STT multipart requests and TTS PCM responses are checked with mocked HTTP transport, along with key isolation and conditional configuration validation. The OpenAI reference route has been tested with live synthetic browser audio. Gemini, Grok, OpenRouter, and an actual Ollama server still require their own live credentials/endpoint verification; do not equate adapter tests with provider availability or latency guarantees.
+All five native adapters are constructed in offline tests. OpenRouter STT multipart requests and TTS PCM responses are checked with mocked HTTP transport, along with key isolation and conditional configuration validation. OpenAI speech is run against a local WebSocket server that speaks the Realtime protocol; it has not been checked against OpenAI with a live key. The OpenAI reference route has been tested with live synthetic browser audio. Gemini, Grok, OpenRouter, and an actual Ollama server still require their own live credentials/endpoint verification; do not equate adapter tests with provider availability or latency guarantees.
 
 Before publishing the marketplace template, deploy a **fresh copy from the saved template** with real keys. Test authentication, microphone denial, spoken question/answer, interruption, mute/unmute, disconnect, reconnect, expiry, and an invalid provider key. Check the old bot exits and its Daily room is deleted. A green reference deployment alone is insufficient.
 

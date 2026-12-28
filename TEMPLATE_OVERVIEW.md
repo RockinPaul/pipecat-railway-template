@@ -44,7 +44,7 @@ Set `AI_PROVIDER` to choose the conversation backend:
 - `gemini`: requires `GOOGLE_API_KEY`. Uses Gemini Live with separate `GEMINI_MODEL` and `GEMINI_VOICE` settings.
 - `grok`: requires `XAI_API_KEY`. Uses xAI's Grok Voice Agent with `GROK_MODEL` and `GROK_VOICE` settings.
 - `openrouter`: requires `OPENROUTER_API_KEY`. By default, the same key covers the text model, transcription, and speech synthesis. The starter uses Gemini Flash-Lite, Whisper Large V3 Turbo, and Kokoro through OpenRouter, with each model configurable.
-- `ollama`: requires `OLLAMA_BASE_URL` and `OLLAMA_MODEL`. It connects to an existing server; it does not install Ollama or download models. OpenAI supplies speech by default, or set `SPEECH_PROVIDER=openrouter` to use OpenRouter speech instead.
+- `ollama`: requires `OLLAMA_BASE_URL` and `OLLAMA_MODEL`. It connects to an existing server; it does not install Ollama or download models. OpenAI supplies speech by default (`gpt-realtime-2.1-mini` through the Realtime API), or set `SPEECH_PROVIDER=openrouter` to use OpenRouter speech instead.
 
 For OpenRouter and Ollama, `SPEECH_PROVIDER` can explicitly select `openai` or `openrouter`; supply the corresponding speech-provider key. Unused provider keys can remain empty. An Ollama URL must be reachable from Railway: `localhost` refers to the Pipecat container, not your laptop.
 

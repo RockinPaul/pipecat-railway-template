@@ -1,5 +1,6 @@
 """Provider configuration and actual SDK wire contracts, without paid API calls."""
 
+import base64
 import io
 import json
 import os
@@ -9,10 +10,11 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 from openai import AsyncOpenAI
+from websockets.asyncio.server import serve
 
 from providers import (
-    ollama_base_url, public_provider_config, selected_provider, speech_provider,
-    validate_provider_environment,
+    ollama_base_url, openai_tts_model, openai_tts_voice, public_provider_config, selected_provider,
+    speech_provider, validate_provider_environment,
 )
 
 
@@ -92,6 +94,18 @@ class ProviderConfigurationTests(unittest.TestCase):
         }, clear=True):
             with self.assertRaisesRegex(RuntimeError, "OLLAMA_MODEL"):
                 validate_provider_environment()
+
+    def test_retired_openai_speech_settings_are_replaced(self):
+        for model, expected in [
+            ("", "gpt-realtime-2.1-mini"), ("gpt-4o-mini-tts", "gpt-realtime-2.1-mini"),
+            ("gpt-4o-mini-tts-2025-12-15", "gpt-realtime-2.1-mini"), ("tts-1", "gpt-realtime-2.1-mini"),
+            ("tts-1-hd", "gpt-realtime-2.1-mini"), ("gpt-realtime-2.1", "gpt-realtime-2.1"),
+        ]:
+            with self.subTest(model=model), patch.dict(os.environ, {"OPENAI_TTS_MODEL": model}, clear=True):
+                self.assertEqual(openai_tts_model(), expected)
+        for voice, expected in [("", "alloy"), ("nova", "alloy"), ("marin", "marin")]:
+            with self.subTest(voice=voice), patch.dict(os.environ, {"BOT_VOICE": voice}, clear=True):
+                self.assertEqual(openai_tts_voice(), expected)
 
     def test_public_config_contains_no_credentials_or_endpoint(self):
         with patch.dict(os.environ, {
@@ -202,6 +216,51 @@ class ProviderAdapterTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 await stt._client.close()
                 await tts._http.aclose()
+
+    async def test_openai_speech_streams_audio_over_the_realtime_api(self):
+        from bot import create_speech_services
+        from pipecat.frames.frames import TTSAudioRawFrame, TTSSpeakFrame
+        from pipecat.tests.utils import run_test
+
+        pcm = b"\x01\0\x02\0" * 1200
+        paths, keys, events = [], [], []
+
+        async def realtime_api(connection):
+            paths.append(connection.request.path)
+            keys.append(connection.request.headers["Authorization"])
+            async for message in connection:
+                event = json.loads(message)
+                events.append(event)
+                if event["type"] != "response.create":
+                    continue
+                response = {"id": "resp_1", "metadata": event["response"]["metadata"]}
+                for reply in [
+                    {"type": "response.created", "response": response},
+                    {"type": "response.output_audio.delta", "response_id": "resp_1",
+                     "delta": base64.b64encode(pcm).decode()},
+                    {"type": "response.done", "response": {**response, "status": "completed"}},
+                ]:
+                    await connection.send(json.dumps(reply))
+
+        # An existing deployment still has the retired model name in its variables.
+        with patch.dict(os.environ, {
+            "OPENAI_API_KEY": "test-openai", "OPENAI_TTS_MODEL": "gpt-4o-mini-tts", "BOT_VOICE": "ash",
+        }, clear=True):
+            stt, tts = create_speech_services("openai")
+        await stt._client.close()
+        async with serve(realtime_api, "127.0.0.1", 0) as server:
+            tts._base_url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}/v1/realtime"
+            frames, _ = await run_test(tts, frames_to_send=[TTSSpeakFrame("Hello there.")])
+
+        self.assertEqual(paths, ["/v1/realtime?model=gpt-realtime-2.1-mini"])
+        self.assertEqual(keys, ["Bearer test-openai"])
+        self.assertEqual([event["type"] for event in events], ["session.update", "response.create"])
+        request = events[1]["response"]
+        self.assertEqual(request["audio"]["output"]["voice"], "ash")
+        self.assertEqual(request["input"][0]["content"][0]["text"], "Hello there.")
+        audio = [frame for frame in frames if isinstance(frame, TTSAudioRawFrame)]
+        self.assertEqual({frame.sample_rate for frame in audio}, {24000})
+        self.assertEqual(b"".join(frame.audio for frame in audio)[:len(pcm)], pcm)
 
     async def test_ollama_chat_uses_its_own_endpoint_and_auth(self):
         from bot import create_llm
